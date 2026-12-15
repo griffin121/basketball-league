@@ -839,10 +839,74 @@
       "homeId": "t3",
       "awayId": "t2",
       "location": "",
-      "played": false,
-      "homeScore": 0,
-      "awayScore": 0,
-      "stats": {}
+      "played": true,
+      "homeScore": 66,
+      "awayScore": 54,
+      "stats": {
+        "t2p1": {
+          "pts": 16,
+          "reb": 9,
+          "ast": 1,
+          "stl": 1,
+          "blk": 0
+        },
+        "t2p3": {
+          "pts": 6,
+          "reb": 10,
+          "ast": 2,
+          "stl": 1,
+          "blk": 0
+        },
+        "t2p4": {
+          "pts": 11,
+          "reb": 14,
+          "ast": 3,
+          "stl": 2,
+          "blk": 1
+        },
+        "t2p5": {
+          "pts": 17,
+          "reb": 8,
+          "ast": 2,
+          "stl": 3,
+          "blk": 0
+        },
+        "t3p3": {
+          "pts": 17,
+          "reb": 10,
+          "ast": 2,
+          "stl": 2,
+          "blk": 0
+        },
+        "t3p7": {
+          "pts": 12,
+          "reb": 13,
+          "ast": 8,
+          "stl": 1,
+          "blk": 2
+        },
+        "t2p7": {
+          "pts": 4,
+          "reb": 1,
+          "ast": 1,
+          "stl": 0,
+          "blk": 0
+        },
+        "yjpn73ye": {
+          "pts": 19,
+          "reb": 19,
+          "ast": 7,
+          "stl": 3,
+          "blk": 0
+        },
+        "5isp6du3": {
+          "pts": 18,
+          "reb": 7,
+          "ast": 1,
+          "stl": 2,
+          "blk": 0
+        }
+      }
     },
     {
       "id": "g10",
