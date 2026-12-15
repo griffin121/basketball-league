@@ -87,16 +87,16 @@ function playerTotals() {
 
 /* ---------- views ---------- */
 function render() {
-  if (!admin && (tab === 'data' || tab === 'keeper')) tab = 'standings';
+  if (!admin && (tab === 'data' || tab === 'keeper' || tab === 'statadd')) tab = 'standings';
   $('#draftbar').innerHTML = draftBanner();
   document.body.classList.toggle('has-bar', isDirty());
   $('#leagueName').textContent = state.league;
   $('#adminBtn').textContent = admin ? 'Admin ✓ Log out' : 'Admin login';
   document.querySelectorAll('#tabs button').forEach(b => {
     b.classList.toggle('active', b.dataset.tab === tab);
-    if (b.dataset.tab === 'data' || b.dataset.tab === 'keeper') b.hidden = !admin;
+    if (b.dataset.tab === 'data' || b.dataset.tab === 'keeper' || b.dataset.tab === 'statadd') b.hidden = !admin;
   });
-  $('#view').innerHTML = ({ standings: vStandings, schedule: vSchedule, teams: vTeams, stats: vStats, keeper: vKeeper, data: vData })[tab]();
+  $('#view').innerHTML = ({ standings: vStandings, schedule: vSchedule, teams: vTeams, stats: vStats, keeper: vKeeper, statadd: vStatAdd, data: vData })[tab]();
 }
 
 function vStandings() {
@@ -434,6 +434,63 @@ function kFinish() {
   for (const pid of new Set([...K.seen, ...Object.keys(st)])) stats[pid] = { ...zero(), ...(st[pid] || {}) };
   Object.assign(g, { played: true, awayScore: team[g.awayId] || 0, homeScore: team[g.homeId] || 0, stats });
   K = freshK(); saveKeeper(); save();
+}
+
+/* ---------- manual stat adding (admin) ---------- */
+const SA_FIELDS = [['pts','Points'],['ast','Assists'],['reb','Rebounds'],['blk','Blocks'],['stl','Steals']];
+let SA = { gameId: '', played: {}, vals: {} };
+function saPick(id) {
+  if (!admin) return;
+  SA = { gameId: id, played: {}, vals: {} };
+  const g = state.games.find(x => x.id === id);
+  for (const [pid, s] of Object.entries(g?.stats || {})) { SA.played[pid] = true; SA.vals[pid] = { ...s }; }
+  render();
+}
+function saToggle(pid, on) { SA.played[pid] = on; render(); }
+function saSet(pid, k, v) {
+  (SA.vals[pid] ??= {})[k] = v === '' ? '' : Math.max(0, Math.floor(+v) || 0);
+  const g = state.games.find(x => x.id === SA.gameId); if (!g) return;
+  for (const tid of [g.awayId, g.homeId]) { const el = document.getElementById('sa-tot-' + tid); if (el) el.textContent = saTeamPts(tid); }
+}
+const saTeamPts = tid => state.players.filter(p => p.teamId === tid && SA.played[p.id]).reduce((a, p) => a + (+SA.vals[p.id]?.pts || 0), 0);
+function vStatAdd() {
+  if (!admin) return empty('Admin only.');
+  const games = [...state.games].sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+  if (!games.length) return empty('Add a game on the Schedule tab first.');
+  const g = state.games.find(x => x.id === SA.gameId);
+  const sel = `<select onchange="saPick(this.value)"><option value="">Select a game…</option>${games.map(x => `<option value="${x.id}" ${x.id === SA.gameId ? 'selected' : ''}>${esc(x.date)} · ${esc(tname(x.awayId))} vs ${esc(tname(x.homeId))}${x.played ? ` (${x.awayScore}–${x.homeScore})` : ''}</option>`).join('')}</select>`;
+  let body = '';
+  if (g) {
+    const side = tid => {
+      const ps = state.players.filter(p => p.teamId === tid);
+      const rows = ps.map(p => {
+        const on = !!SA.played[p.id];
+        return `<tr><td class="l"><label style="display:flex;gap:8px;align-items:center;margin:0"><input type="checkbox" style="width:auto" ${on ? 'checked' : ''} onchange="saToggle('${p.id}', this.checked)"> ${esc(p.number)} ${esc(p.name)}</label></td>
+          ${on ? SA_FIELDS.map(([k]) => `<td><input type="number" min="0" inputmode="numeric" style="width:64px" value="${SA.vals[p.id]?.[k] ?? ''}" oninput="saSet('${p.id}','${k}',this.value)"></td>`).join('') : `<td colspan="${SA_FIELDS.length}" class="muted">Did not play</td>`}</tr>`;
+      }).join('') || '<tr><td class="muted">No players on this team</td></tr>';
+      return `<div class="card"><div class="row"><h2>${tdot(tid)}${esc(tname(tid))}</h2><span class="muted">Total points: <b id="sa-tot-${tid}">${saTeamPts(tid)}</b></span></div>
+        <div style="overflow-x:auto"><table class="box"><tr><th class="l">Played / Player</th>${SA_FIELDS.map(([, l]) => `<th>${l}</th>`).join('')}</tr>${rows}</table></div></div>`;
+    };
+    body = side(g.awayId) + side(g.homeId) + `<div class="card"><p class="muted">Saving sets the final score to each team's total points, marks the game as played, and replaces any stats already on this game.</p><button onclick="saSave()">Save stats to game</button></div>`;
+  }
+  return `<div class="card"><div class="row"><h2>Stat Adding</h2></div>${sel}</div>${body}`;
+}
+function saSave() {
+  if (!admin) return;
+  const g = state.games.find(x => x.id === SA.gameId); if (!g) return;
+  const ids = state.players.filter(p => (p.teamId === g.awayId || p.teamId === g.homeId) && SA.played[p.id]).map(p => p.id);
+  if (!ids.length) return alert('Select at least one player who played.');
+  const a = saTeamPts(g.awayId), h = saTeamPts(g.homeId);
+  if (!confirm(`Save ${tname(g.awayId)} ${a} – ${h} ${tname(g.homeId)} to this game?` + (Object.keys(g.stats || {}).length ? '\nThis replaces the stats already entered for it.' : ''))) return;
+  const stats = {};
+  for (const pid of ids) {
+    const old = g.stats?.[pid] || {};
+    stats[pid] = { pts: 0, reb: 0, ast: 0, stl: 0, blk: 0, ...(old.tpm != null ? { tpm: old.tpm } : {}) };
+    for (const [k] of SA_FIELDS) stats[pid][k] = +SA.vals[pid]?.[k] || 0;
+  }
+  Object.assign(g, { played: true, awayScore: a, homeScore: h, stats });
+  SA = { gameId: '', played: {}, vals: {} };
+  save();
 }
 
 $('#adminBtn').onclick = adminClick;
