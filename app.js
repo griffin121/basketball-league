@@ -109,9 +109,12 @@ function vStandings() {
 const fmtDate = d => { try { return new Date(d + 'T00:00').toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' }); } catch { return d; } };
 const fmtTime = t => { if (!t) return ''; const [h, m] = t.split(':'); const hr = +h % 12 || 12; return `${hr}:${m} ${+h < 12 ? 'AM' : 'PM'}`; };
 
+// team a player played for in a given game (fill-ins keep their own roster team but can be listed under another via g.guest)
+const gameTeam = (g, p) => g.guest?.[p.id] ?? p.teamId;
+const gamePlayers = (g, tid) => state.players.filter(p => gameTeam(g, p) === tid);
 function boxHtml(g) {
   const sides = [g.awayId, g.homeId].map(tid => {
-    const rows = state.players.filter(p => p.teamId === tid && g.stats?.[p.id]).map(p => {
+    const rows = gamePlayers(g, tid).filter(p => g.stats?.[p.id]).map(p => {
       const s = g.stats[p.id];
       return `<tr><td class="l">${esc(p.name)}</td>${STATS.map(([k]) => `<td>${s[k] ?? '–'}</td>`).join('')}</tr>`;
     }).join('');
@@ -224,7 +227,7 @@ function editGame(id) {
   const g = state.games.find(x => x.id === id) || { date: new Date().toISOString().slice(0, 10), time: '', homeId: state.teams[0].id, awayId: state.teams[1].id, location: '', played: false, homeScore: 0, awayScore: 0, stats: {} };
   const opts = sel => state.teams.map(t => `<option value="${t.id}" ${t.id === sel ? 'selected' : ''}>${esc(t.name)}</option>`).join('');
   const box = tid => {
-    const ps = state.players.filter(p => p.teamId === tid);
+    const ps = gamePlayers(g, tid);
     return `<h2 style="margin-top:12px">${esc(tname(tid))} box score</h2><div style="overflow-x:auto"><table class="box"><tr><th>Player</th>${STATS.map(([, l]) => `<th>${l}</th>`).join('')}</tr>
       ${ps.map(p => `<tr><td>${esc(p.number)} ${esc(p.name)}</td>${STATS.map(([k]) => `<td><input type="number" min="0" name="s_${p.id}_${k}" value="${g.stats?.[p.id]?.[k] ?? ''}"></td>`).join('')}</tr>`).join('') || '<tr><td class="muted">No players</td></tr>'}</table></div>`;
   };
@@ -450,9 +453,9 @@ function saToggle(pid, on) { SA.played[pid] = on; render(); }
 function saSet(pid, k, v) {
   (SA.vals[pid] ??= {})[k] = v === '' ? '' : Math.max(0, Math.floor(+v) || 0);
   const g = state.games.find(x => x.id === SA.gameId); if (!g) return;
-  for (const tid of [g.awayId, g.homeId]) { const el = document.getElementById('sa-tot-' + tid); if (el) el.textContent = saTeamPts(tid); }
+  for (const tid of [g.awayId, g.homeId]) { const el = document.getElementById('sa-tot-' + tid); if (el) el.textContent = saTeamPts(g, tid); }
 }
-const saTeamPts = tid => state.players.filter(p => p.teamId === tid && SA.played[p.id]).reduce((a, p) => a + (+SA.vals[p.id]?.pts || 0), 0);
+const saTeamPts = (g, tid) => gamePlayers(g, tid).filter(p => SA.played[p.id]).reduce((a, p) => a + (+SA.vals[p.id]?.pts || 0), 0);
 function vStatAdd() {
   if (!admin) return empty('Admin only.');
   const games = [...state.games].sort((a, b) => (b.date || '').localeCompare(a.date || ''));
@@ -462,13 +465,13 @@ function vStatAdd() {
   let body = '';
   if (g) {
     const side = tid => {
-      const ps = state.players.filter(p => p.teamId === tid);
+      const ps = gamePlayers(g, tid);
       const rows = ps.map(p => {
         const on = !!SA.played[p.id];
         return `<tr><td class="l"><label style="display:flex;gap:8px;align-items:center;margin:0"><input type="checkbox" style="width:auto" ${on ? 'checked' : ''} onchange="saToggle('${p.id}', this.checked)"> ${esc(p.number)} ${esc(p.name)}</label></td>
           ${on ? SA_FIELDS.map(([k]) => `<td><input type="number" min="0" inputmode="numeric" style="width:64px" value="${SA.vals[p.id]?.[k] ?? ''}" oninput="saSet('${p.id}','${k}',this.value)"></td>`).join('') : `<td colspan="${SA_FIELDS.length}" class="muted">Did not play</td>`}</tr>`;
       }).join('') || '<tr><td class="muted">No players on this team</td></tr>';
-      return `<div class="card"><div class="row"><h2>${tdot(tid)}${esc(tname(tid))}</h2><span class="muted">Total points: <b id="sa-tot-${tid}">${saTeamPts(tid)}</b></span></div>
+      return `<div class="card"><div class="row"><h2>${tdot(tid)}${esc(tname(tid))}</h2><span class="muted">Total points: <b id="sa-tot-${tid}">${saTeamPts(g, tid)}</b></span></div>
         <div style="overflow-x:auto"><table class="box"><tr><th class="l">Played / Player</th>${SA_FIELDS.map(([, l]) => `<th>${l}</th>`).join('')}</tr>${rows}</table></div></div>`;
     };
     body = side(g.awayId) + side(g.homeId) + `<div class="card"><p class="muted">Saving sets the final score to each team's total points, marks the game as played, and replaces any stats already on this game.</p><button onclick="saSave()">Save stats to game</button></div>`;
@@ -478,9 +481,9 @@ function vStatAdd() {
 function saSave() {
   if (!admin) return;
   const g = state.games.find(x => x.id === SA.gameId); if (!g) return;
-  const ids = state.players.filter(p => (p.teamId === g.awayId || p.teamId === g.homeId) && SA.played[p.id]).map(p => p.id);
+  const ids = state.players.filter(p => (gameTeam(g, p) === g.awayId || gameTeam(g, p) === g.homeId) && SA.played[p.id]).map(p => p.id);
   if (!ids.length) return alert('Select at least one player who played.');
-  const a = saTeamPts(g.awayId), h = saTeamPts(g.homeId);
+  const a = saTeamPts(g, g.awayId), h = saTeamPts(g, g.homeId);
   if (!confirm(`Save ${tname(g.awayId)} ${a} – ${h} ${tname(g.homeId)} to this game?` + (Object.keys(g.stats || {}).length ? '\nThis replaces the stats already entered for it.' : ''))) return;
   const stats = {};
   for (const pid of ids) {

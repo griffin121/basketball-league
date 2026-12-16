@@ -1,5 +1,5 @@
 {
-  "league": "BBBL · 2026-27",
+  "league": "BBBL \u00b7 2026-27",
   "teams": [
     {
       "id": "t1",
@@ -145,12 +145,6 @@
       "teamId": "t1"
     },
     {
-      "id": "yilm2egj",
-      "name": "Eli",
-      "number": "",
-      "teamId": "t1"
-    },
-    {
       "id": "bn7ycy2o",
       "name": "Isaiah",
       "number": "",
@@ -158,15 +152,9 @@
     },
     {
       "id": "5isp6du3",
-      "name": "Eli2",
+      "name": "Eli",
       "number": "",
       "teamId": "t3"
-    },
-    {
-      "id": "eu8avyq6",
-      "name": "John2",
-      "number": "",
-      "teamId": "t2"
     }
   ],
   "games": [
@@ -569,14 +557,6 @@
           "blk": 0,
           "tpm": 0
         },
-        "yilm2egj": {
-          "pts": 4,
-          "reb": 1,
-          "ast": 0,
-          "stl": 0,
-          "blk": 0,
-          "tpm": 0
-        },
         "ltyvhn86": {
           "pts": 12,
           "reb": 12,
@@ -608,7 +588,18 @@
           "stl": 0,
           "blk": 0,
           "tpm": 0
+        },
+        "5isp6du3": {
+          "pts": 4,
+          "reb": 1,
+          "ast": 0,
+          "stl": 0,
+          "blk": 0,
+          "tpm": 0
         }
+      },
+      "guest": {
+        "5isp6du3": "t1"
       }
     },
     {
@@ -816,20 +807,23 @@
           "stl": 0,
           "blk": 0
         },
-        "eu8avyq6": {
-          "pts": 25,
-          "reb": 8,
-          "ast": 8,
-          "stl": 0,
-          "blk": 2
-        },
         "t2p3": {
           "pts": 20,
           "reb": 9,
           "ast": 2,
           "stl": 1,
           "blk": 0
+        },
+        "t3p7": {
+          "pts": 25,
+          "reb": 8,
+          "ast": 8,
+          "stl": 0,
+          "blk": 2
         }
+      },
+      "guest": {
+        "t3p7": "t2"
       }
     },
     {
